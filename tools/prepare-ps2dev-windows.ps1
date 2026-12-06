@@ -1,5 +1,6 @@
 param(
-    [string]$OutputRoot = (Join-Path $env:LOCALAPPDATA 'Doideira\ps2dev\v2.0.0')
+    [string]$OutputRoot = (Join-Path $env:LOCALAPPDATA 'Doideira\ps2dev\v2.0.0'),
+    [switch]$WithHostCompiler
 )
 
 $ErrorActionPreference = 'Stop'
@@ -40,3 +41,21 @@ Copy-Item -LiteralPath (Join-Path $downloads 'zstd-v1.6.0-win32\dll\libzstd.dll'
 if ($LASTEXITCODE) { throw 'O assembler do Emotion Engine não iniciou' }
 & (Join-Path $bin $linker) --version | Select-Object -First 1
 if ($LASTEXITCODE) { throw 'O linker do Emotion Engine não iniciou' }
+
+if ($WithHostCompiler) {
+    $llvmName = 'llvm-mingw-20261202-ucrt-x86_64'
+    $llvmBin = Join-Path $OutputRoot "$llvmName\bin"
+    if (!(Test-Path -LiteralPath (Join-Path $llvmBin 'clang++.exe'))) {
+        $llvm = Get-VerifiedArchive `
+            "https://github.com/mstorsjo/llvm-mingw/releases/download/20261202/$llvmName.zip" `
+            "$llvmName.zip" '89853ceeae5863c9e69b13576d0da910b586aff5b250a3a4c2951cd71b497158'
+        tar.exe -xf $llvm -C $OutputRoot
+        if ($LASTEXITCODE) { throw 'Falha ao extrair o LLVM-MinGW' }
+    }
+    $env:Path = "$llvmBin;$env:Path"
+    $env:CC = 'clang'
+    $env:CXX = 'clang++'
+    $env:CMAKE_GENERATOR = 'Ninja'
+    & (Join-Path $llvmBin 'clang++.exe') --version | Select-Object -First 2
+    if ($LASTEXITCODE) { throw 'O compilador C++ do Windows não iniciou' }
+}
