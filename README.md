@@ -6,7 +6,7 @@ A meta é preservar o comportamento dos jogos, incluindo gráficos, áudio, cont
 
 ## Estado do projeto
 
-O importador local está disponível. O primeiro alvo de execução continua sendo um programa de diagnóstico próprio de PS2.
+Etapa 2 concluída. O importador local está disponível e a suíte automatizada roda em Windows e Linux. A próxima etapa integra a recompilação. O primeiro alvo de execução continua sendo um programa de diagnóstico próprio de PS2.
 
 - [Cronograma e progresso](CRONOGRAMA.md)
 - [Base técnica e critérios de validação](BASE_TECNICA.md)

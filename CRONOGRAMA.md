@@ -1,6 +1,6 @@
 # Cronograma do Doideira
 
-**Ponto atual em 5 de dezembro de 2026** · Etapa 1 concluída. Próxima etapa, 2 — importação da ISO e validação do ELF. **Aguardando autorização para iniciar.**
+**Ponto atual em 5 de dezembro de 2026** · Etapa 2 concluída. Próxima etapa, 3 — recompilação automatizada. **Aguardando autorização para iniciar.**
 
 ## Objetivo
 
@@ -32,8 +32,8 @@ As faixas das primeiras etapas indicam esforço, excluindo a espera entre autori
 | --- | --- | --- | --- | --- |
 | 0 · Cronograma | Definir marcos, entregáveis, critérios e pausas. | Cronograma salvo e apresentado no chat. | Concluída | Concluída |
 | 1 · Pesquisa e primeiro alvo | Avaliar PS2Recomp, PCSX2, PS2SDK e OpenGOAL. Conferir revisões, licenças, ferramentas de compilação e o que podemos reaproveitar. Escolher um programa homebrew de referência e definir como selecionar o jogo piloto. | Decisões registradas, com fontes, versões, requisitos e estratégia de teste para Windows e Android. | 2–4 dias | Concluída |
-| 2 · Importação da ISO e testes no GitHub | Ler a imagem de disco, encontrar `BOOT2` no `SYSTEM.CNF`, validar o ELF e gerar um manifesto com edição e hash. Usar entradas de teste próprias no GitHub Actions. | O importador extrai e valida o ELF de uma ISO de teste. Os casos de imagem inválida e de formato sem suporte passam na CI com erros verificáveis. | 2–4 dias | Aguardando ordem |
-| 3 · Recompilação automatizada | Integrar o analisador e o recompilador, fixar as versões e registrar configuração, código gerado e logs. Expor a operação por um comando documentado para reutilização pelo aplicativo e pela loja. | A mesma entrada pode ser processada novamente por um único comando, com a mesma configuração e resultados verificáveis. | 3–7 dias | Pendente |
+| 2 · Importação da ISO e testes no GitHub | Ler a imagem de disco, encontrar `BOOT2` no `SYSTEM.CNF`, validar o ELF e gerar um manifesto com edição e hash. Usar entradas de teste próprias no GitHub Actions. | O importador extrai e valida o ELF de uma ISO de teste. Os casos de imagem inválida e de formato sem suporte passam na CI com erros verificáveis. | 2–4 dias | Concluída |
+| 3 · Recompilação automatizada | Integrar o analisador e o recompilador, fixar as versões e registrar configuração, código gerado e logs. Expor a operação por um comando documentado para reutilização pelo aplicativo e pela loja. | A mesma entrada pode ser processada novamente por um único comando, com a mesma configuração e resultados verificáveis. | 3–7 dias | Aguardando ordem |
 | 4 · Primeira execução nativa no Windows | Compilar o código gerado junto à camada de compatibilidade. Ligar os serviços mínimos necessários ao programa homebrew. | O código recompilado é executado nativamente em Windows x64 e o homebrew produz a saída esperada. | 4–10 dias | Pendente |
 | 5 · Testes comparativos | Registrar sequências de entrada e comparar resultados com o PCSX2 ou com um PS2 real onde houver acesso. Criar testes para localizar a primeira diferença em caso de falha. Usar IA para ajudar a analisar registros e escrever testes e correções verificáveis. | Testes repetíveis distinguem pelo menos falhas de importação, de CPU e de execução. Um relatório aponta a primeira divergência observável. | 4–10 dias | Pendente |
 | 6 · Jogo piloto no Windows | Integrar os recursos do disco e corrigir as dependências do piloto. Verificar menus, fases, áudio, controles, saves e encerramento. Registrar ajustes por região e revisão. | Uma versão identificada do jogo pode ser concluída e tem resultados de compatibilidade e desempenho registrados. | 2–6 semanas | Pendente |
@@ -82,3 +82,4 @@ As faixas das primeiras etapas indicam esforço, excluindo a espera entre autori
 | 05/12/2026 | Repositório | Doideira definido como nome do projeto. O desenvolvimento, os testes e os builds serão organizados em [Onigui/Doideira](https://github.com/Onigui/Doideira). A etapa 2 aguarda autorização. |
 | 05/12/2026 | Visão do sistema | Registradas a grade de consoles, a biblioteca de jogos convertidos em carrossel e as referências de interface R36H e R36S. |
 | 05/12/2026 | Revisão do cronograma | O plano passou a cobrir o sistema instalável em portáteis e celulares, a loja com instalação automatizada e a expansão para PS3, Xbox 360 e outros consoles. A etapa 2 continua aguardando autorização. |
+| 05/12/2026 | 2 · Importação da ISO e CI | O comando `import-iso` localiza `BOOT2`, valida os segmentos do ELF e grava `boot.elf` e `manifest.json`. Os 15 testes passaram localmente e no [GitHub Actions para Windows e Linux](https://github.com/Onigui/Doideira/actions/runs/47600784232). Um ELF de referência do ps2autotests foi extraído de uma ISO de teste com igualdade byte a byte. |
