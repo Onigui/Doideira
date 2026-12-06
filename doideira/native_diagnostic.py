@@ -45,28 +45,42 @@ def verify_x64(executable: Path) -> None:
     raise RecompileError("O executável gerado não é um PE x64 do Windows.")
 
 
-def verify_execution(binary: Path, log: Path) -> list[dict]:
-    checks = []
-    # Mantém o teste independente do PATH do compilador e dos utilitários do PS2.
+def execute_diagnostic(binary: Path, arguments: list[str], output) -> subprocess.CompletedProcess:
+    # O processo precisa rodar mesmo sem o compilador e o PS2DEV no PATH.
     windows = Path(os.environ.get("SystemRoot", r"C:\Windows"))
     environment = {**os.environ, "PATH": str(windows / "System32")}
+    try:
+        run = subprocess.run(
+            [str(binary), "boot.elf", *arguments], cwd=binary.parent, env=environment,
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=30,
+        )
+    except subprocess.TimeoutExpired as error:
+        output.write(error.stdout or b"")
+        raise RecompileError(f"O diagnóstico excedeu o tempo de execução. Consulte {output.name}.") from error
+    output.write(run.stdout)
+    return run
+
+
+def verify_execution(binary: Path, log: Path) -> list[dict]:
+    checks = []
     with log.open("wb") as output:
         for limit in (0, 7, 12, 65535):
             expected = limit * (limit + 1) // 2
-            try:
-                run = subprocess.run(
-                    [str(binary), "boot.elf", str(limit)], cwd=binary.parent, env=environment,
-                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=30,
-                )
-            except subprocess.TimeoutExpired as error:
-                output.write(error.stdout or b"")
-                raise RecompileError(f"O diagnóstico excedeu o tempo de execução. Consulte {log}.") from error
-            output.write(run.stdout)
+            run = execute_diagnostic(binary, [str(limit)], output)
             expected_line = f"DOIDEIRA_RESULT limit={limit} return={expected} memory={expected}"
             if run.returncode or expected_line.encode("ascii") not in run.stdout.splitlines():
                 raise RecompileError(f"Resultado incorreto para limite {limit}. Consulte {log}.")
             checks.append({"limit": limit, "return": expected, "memory": expected})
     return checks
+
+
+def link_diagnostic(linker: Path, elf: Path, objects: list[Path], *, isolated_text: bool) -> None:
+    command = [str(linker), "-m", "elf32lr5900", "-EL", "-Ttext-segment=0x00100000"]
+    if isolated_text:
+        # O script padrão do linker dá a .reginfo e a .text o mesmo endereço sem -Ttext.
+        command.append("-Ttext=0x00101000")
+    run_logged([*command, "-e", "_start", "-o", elf.name, *(str(path) for path in objects)],
+               elf.parent, elf.parent / "guest-build.log")
 
 
 def build_native_diagnostic(destination: Path, ps2_bin: Path, cache: Path) -> dict:
@@ -88,12 +102,12 @@ def build_native_diagnostic(destination: Path, ps2_bin: Path, cache: Path) -> di
         raise RecompileError("A pasta do diagnóstico já existe. Escolha uma pasta nova.") from error
     guest_log = destination / "guest-build.log"
     elf = destination / "diagnostic.elf"
-    run_logged([str(assembler), "-EL", "-32", "--gdwarf-2", "-o", "sum.o", str(DIAGNOSTIC_SOURCE / "sum.s")],
-               destination, guest_log)
-    # O script padrão do linker dá a .reginfo e a .text o mesmo endereço sem -Ttext.
-    run_logged([str(linker), "-m", "elf32lr5900", "-EL", "-Ttext-segment=0x00100000", "-Ttext=0x00101000",
-                "-e", "_start", "-o", elf.name, "sum.o"],
-               destination, guest_log)
+    objects = [destination / "sum.o", destination / "alu.o"]
+    for obj in objects:
+        source = DIAGNOSTIC_SOURCE / obj.with_suffix(".s").name
+        run_logged([str(assembler), "-EL", "-32", "--gdwarf-2", "-o", obj.name, str(source)],
+                   destination, guest_log)
+    link_diagnostic(linker, elf, objects, isolated_text=True)
 
     image = destination / "diagnostic.iso"
     imported = destination / "importado"

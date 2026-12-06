@@ -46,3 +46,11 @@ jobs:
             exit 1
           }
           Get-Content (Join-Path $diagnostic 'native-diagnostic.json')
+          $comparison = Join-Path $env:RUNNER_TEMP 'native-comparison'
+          python -X utf8 -m doideira native-compare $diagnostic $comparison --ps2-bin (Join-Path $ps2dev 'ee/bin')
+          if ($LASTEXITCODE) {
+            Get-Content (Join-Path $comparison 'native-compare.log') -Tail 30 -ErrorAction SilentlyContinue
+            exit 1
+          }
+          $report = Get-Content (Join-Path $comparison 'native-comparison.json') -Raw | ConvertFrom-Json
+          $report.probes | ConvertTo-Json -Depth 5

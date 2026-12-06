@@ -49,10 +49,20 @@ O comando monta o ELF de [`sum.s`](native/diagnostic/sum.s), cria uma ISO própr
 
 Para repetir uma execução, entre em `saida/diagnostico/native` e use `./doideira-diagnostic.exe boot.elf 12`. O resultado esperado é `DOIDEIRA_RESULT limit=12 return=78 memory=78`.
 
+## Comparar com resultados de um PS2 físico
+
+Depois de criar o diagnóstico atualizado, rode a comparação na mesma sessão do PowerShell. Se o PS2DEV estiver em outro local, use `--ps2-bin` também neste comando.
+
+```powershell
+python -m doideira native-compare "saida/diagnostico" "saida/comparacao"
+```
+
+O Doideira executa 16 instruções inteiras com 12 pares de operandos e compara os 192 resultados de 128 bits no registrador e na RAM com a [referência do ps2autotests](reference/ps2autotests/README.md). `native-comparison.json` registra as verificações e, quando há uma falha, a primeira divergência observada. A comparação diferencia uma divergência de CPU de uma falha no executor ou na escrita em RAM. Sondas separadas verificam a rejeição de uma ISO truncada e comparam a primeira instrução gerada com o ELF, incluindo o caso conhecido de sobreposição entre `.reginfo` e `.text`.
+
 ## Executar os testes
 
 ```sh
 python -m unittest discover -s tests -v
 ```
 
-Os testes criam as imagens de entrada durante a execução. O GitHub Actions roda a suíte em Windows e Linux. A verificação com o PS2Recomp real é ativada com `DOIDEIRA_RECOMP_TEST_CACHE` apontando para a pasta de cache das ferramentas. A CI usa esse modo no Linux e verifica a compilação e a execução do diagnóstico nativo no Windows.
+Os testes criam as imagens de entrada durante a execução. O GitHub Actions roda a suíte em Windows e Linux. A verificação com o PS2Recomp real é ativada com `DOIDEIRA_RECOMP_TEST_CACHE` apontando para a pasta de cache das ferramentas. A CI usa esse modo no Linux e roda o diagnóstico nativo e a comparação no Windows.

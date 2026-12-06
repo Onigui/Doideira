@@ -3,6 +3,12 @@
     .globl _start
     .type _start, @function
 _start:
+    # a3 = 0 para soma, diferente de 0 para o teste de instruções.
+    beq     $a3, $zero, start_sum
+    nop
+    j       alu_diagnostic
+    nop
+start_sum:
     # a0 = limite da soma, a1 = endereço de resultado em RAM.
     addu    $s0, $ra, $zero
     addu    $s1, $a1, $zero
