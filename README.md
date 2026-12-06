@@ -37,10 +37,11 @@ A saída inclui `output/` com as fontes C++, `recomp.toml`, os logs do analisado
 
 ## Verificar a execução nativa no Windows x64
 
-Use PowerShell na raiz do repositório e o ambiente C++20 para Windows x64, com Git e CMake no `PATH`. O script prepara o assembler e o linker do Emotion Engine a partir da versão fixada do PS2DEV. Quem já tem essas ferramentas pode usar `--ps2-bin` para indicar o diretório `ee/bin`.
+Use PowerShell na raiz do repositório, com Git, CMake e Ninja disponíveis. O script prepara o assembler e o linker do Emotion Engine a partir da versão fixada do PS2DEV. A opção `-WithHostCompiler` também prepara o LLVM-MinGW para Windows x64 e o seleciona na sessão atual do PowerShell. Quem já tem as ferramentas do Emotion Engine pode usar `--ps2-bin` para indicar o diretório `ee/bin`.
 
 ```powershell
-.\tools\prepare-ps2dev-windows.ps1
+.\tools\prepare-ps2dev-windows.ps1 -WithHostCompiler
+New-Item -ItemType Directory -Force saida | Out-Null
 python -m doideira native-diagnostic "saida/diagnostico"
 ```
 
