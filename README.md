@@ -6,7 +6,28 @@ A meta é preservar o comportamento dos jogos, incluindo gráficos, áudio, cont
 
 ## Estado do projeto
 
-Etapa 1 concluída. O primeiro alvo é um programa de diagnóstico próprio de PS2. A próxima etapa é importar uma imagem de teste e validar o executável extraído.
+O importador local está disponível. O primeiro alvo de execução continua sendo um programa de diagnóstico próprio de PS2.
 
 - [Cronograma e progresso](CRONOGRAMA.md)
 - [Base técnica e critérios de validação](BASE_TECNICA.md)
+
+## Importar uma imagem de PS2
+
+Com Python 3.12, execute estes comandos na raiz do repositório. O segundo argumento é uma pasta nova, com o diretório pai já existente.
+
+```sh
+python -m pip install -r requirements.txt
+python -m doideira import-iso "caminho/do/jogo.iso" "saida-do-jogo"
+```
+
+O comando lê uma imagem ISO 9660 com setores de 2048 bytes, encontra a entrada `BOOT2` no `SYSTEM.CNF` e valida o cabeçalho e os segmentos carregáveis do executável ELF32 MIPS little-endian. A pasta criada contém `boot.elf` e `manifest.json`. O manifesto registra o serial, quando identificável, os hashes SHA-256 da ISO e do ELF, o caminho no disco e o ponto de entrada. A identificação da edição fica vinculada ao hash da imagem.
+
+CHD e BIN/CUE bruto ficam fora dos formatos aceitos nesta etapa. A saída fica pronta para a etapa de recompilação, que ainda será integrada.
+
+## Executar os testes
+
+```sh
+python -m unittest discover -s tests -v
+```
+
+Os testes criam as imagens de entrada durante a execução. O GitHub Actions roda a mesma suíte em Windows e Linux.
