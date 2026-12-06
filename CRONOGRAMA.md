@@ -4,17 +4,17 @@
 
 ## Objetivo
 
-Fazer jogos de PS2 rodarem nativamente no Windows e no Android com fidelidade ao original. A imagem de disco fornecida pelo usuário é a entrada. O `.exe` e o `.apk` são os formatos de distribuição. O resultado precisa executar código recompilado para a arquitetura de destino e reproduzir a partida, incluindo gráficos, áudio, controles, ritmo e saves. A camada compartilhada implementa os serviços do PS2 de que o jogo depende.
+Criar o **Doideira**, um sistema de jogos instalável em aparelhos compatíveis. O jogador abre a loja ou importa sua cópia, escolhe o jogo, acompanha a instalação automática e o encontra na biblioteca. O objetivo de execução é rodar o código recompilado na arquitetura do aparelho e preservar a partida, incluindo gráficos, áudio, controles, ritmo e saves.
 
-As definições de execução nativa e fidelidade, as ferramentas selecionadas e os requisitos de teste estão na [base técnica](BASE_TECNICA.md).
+O PS2 é o primeiro console de origem. Windows x64 e Android ARM64 são os primeiros ambientes de validação do conversor. Uma base Linux existente será o ponto de partida para o sistema instalável nos portáteis, com decisões por modelo. PS3 e Xbox 360 entrarão depois, cada um com seu próprio módulo de conversão e seu próprio piloto. A loja, a biblioteca, a instalação e o modelo de compatibilidade serão compartilhados entre os consoles.
 
-O primeiro marco é executar um programa de teste de PS2 recompilado no Windows. O segundo é completar um jogo piloto do início ao fim no Windows. O terceiro é repetir essa validação no Android. A cobertura do catálogo cresce a partir de versões de jogos verificadas individualmente.
+As definições de execução nativa, a estratégia do piloto e os requisitos de teste estão na [base técnica](BASE_TECNICA.md).
 
 ## Direção da interface
 
 O PS2 é o primeiro console. A identidade visual do aplicativo deve servir a outros consoles se o piloto der certo. A plataforma de origem deve ser identificada na importação e na lista de jogos. O destino, como Windows ou Android, deve ter um campo próprio. Biblioteca, compatibilidade, progresso e relatórios devem usar componentes comuns, com os formatos e as particularidades de cada console apresentados no contexto certo.
 
-A primeira versão abre com o PS2 como origem e pode identificar essa origem automaticamente quando a imagem permitir. Um seletor de console passa a fazer sentido quando houver mais de um console disponível. A incorporação de um segundo console será planejada após a validação do piloto e depende de nova autorização.
+A primeira versão abre com o PS2 como origem e pode identificar essa origem automaticamente quando a imagem permitir. O catálogo registra a origem e a edição do jogo. A geração de um artefato registra, em campo próprio, o sistema e a arquitetura de destino. Isso permite que o conversor de linha de comando, o aplicativo e o serviço de instalação usem o mesmo resultado.
 
 No sistema Doideira, a tela inicial apresenta os ícones dos consoles em grade. Ao selecionar um console, a biblioteca abre um carrossel horizontal com as capas dos jogos daquele console já convertidos e prontos para abrir. Ao navegar para a esquerda ou para a direita, as capas deslizam e a próxima fica em destaque. O direcional deve permitir percorrer a grade e o carrossel, confirmar o jogo em foco e voltar à grade. A loja tem entrada própria para encontrar jogos novos.
 
@@ -24,21 +24,46 @@ R36H e R36S são referências para testar navegação com direcional, legibilida
 
 ## Etapas e critérios de conclusão
 
-As estimativas indicam dias úteis de trabalho, excluindo a espera entre autorizações. São faixas iniciais, sem datas prometidas. As etapas de compatibilidade serão reestimadas assim que houver resultados do piloto.
+As faixas das primeiras etapas indicam esforço, excluindo a espera entre autorizações. As etapas de sistema e de novos consoles serão estimadas após os pilotos indicarem o alcance das dependências e o tempo de correção. Cada linha termina com verificação, atualização deste cronograma e pausa para autorização.
+
+### A · Conversor e fidelidade no PS2
 
 | Etapa | Trabalho | Critério para concluir | Estimativa | Estado |
 | --- | --- | --- | --- | --- |
 | 0 · Cronograma | Definir marcos, entregáveis, critérios e pausas. | Cronograma salvo e apresentado no chat. | Concluída | Concluída |
 | 1 · Pesquisa e primeiro alvo | Avaliar PS2Recomp, PCSX2, PS2SDK e OpenGOAL. Conferir revisões, licenças, ferramentas de compilação e o que podemos reaproveitar. Escolher um programa homebrew de referência e definir como selecionar o jogo piloto. | Decisões registradas, com fontes, versões, requisitos e estratégia de teste para Windows e Android. | 2–4 dias | Concluída |
-| 2 · Importação da ISO | Ler a imagem de disco, encontrar `BOOT2` no `SYSTEM.CNF`, validar o ELF e identificar a versão pelo conteúdo. Registrar erros de entrada e preparar os arquivos em uma pasta isolada. | Uma ISO de teste válida produz um ELF verificável. Imagens inválidas ou formatos ainda sem suporte recebem erros claros. | 2–4 dias | Aguardando ordem |
-| 3 · Recompilação automatizada | Integrar o analisador e o recompilador, fixar as versões das ferramentas e registrar a configuração, o código gerado e os logs. Usar mapas de funções quando a análise exigir. | A mesma entrada pode ser processada novamente por um único comando, com a mesma configuração e resultados verificáveis. | 3–7 dias | Pendente |
+| 2 · Importação da ISO e testes no GitHub | Ler a imagem de disco, encontrar `BOOT2` no `SYSTEM.CNF`, validar o ELF e gerar um manifesto com edição e hash. Usar entradas de teste próprias no GitHub Actions. | O importador extrai e valida o ELF de uma ISO de teste. Os casos de imagem inválida e de formato sem suporte passam na CI com erros verificáveis. | 2–4 dias | Aguardando ordem |
+| 3 · Recompilação automatizada | Integrar o analisador e o recompilador, fixar as versões e registrar configuração, código gerado e logs. Expor a operação por um comando documentado para reutilização pelo aplicativo e pela loja. | A mesma entrada pode ser processada novamente por um único comando, com a mesma configuração e resultados verificáveis. | 3–7 dias | Pendente |
 | 4 · Primeira execução nativa no Windows | Compilar o código gerado junto à camada de compatibilidade. Ligar os serviços mínimos necessários ao programa homebrew. | O código recompilado é executado nativamente em Windows x64 e o homebrew produz a saída esperada. | 4–10 dias | Pendente |
 | 5 · Testes comparativos | Registrar sequências de entrada e comparar resultados com o PCSX2 ou com um PS2 real onde houver acesso. Criar testes para localizar a primeira diferença em caso de falha. Usar IA para ajudar a analisar registros e escrever testes e correções verificáveis. | Testes repetíveis distinguem pelo menos falhas de importação, de CPU e de execução. Um relatório aponta a primeira divergência observável. | 4–10 dias | Pendente |
 | 6 · Jogo piloto no Windows | Integrar os recursos do disco e corrigir as dependências do piloto. Verificar menus, fases, áudio, controles, saves e encerramento. Registrar ajustes por região e revisão. | Uma versão identificada do jogo pode ser concluída e tem resultados de compatibilidade e desempenho registrados. | 2–6 semanas | Pendente |
 | 7 · Execução nativa no Android | Adaptar a camada compartilhada para ARM64, gráficos, áudio, armazenamento, controles e ciclo de vida do Android. Automatizar a compilação e a instalação de teste. | O piloto roda com código recompilado em aparelho ARM64 físico e passa pelos testes de partida, percurso completo, suspensão, retomada e save. | 2–5 semanas | Pendente |
-| 8 · Aplicativo de conversão | Criar a interface para importar o jogo, identificar o console de origem e selecionar o destino. Exibir progresso, cancelamento, relatórios e o nível de compatibilidade conhecido de cada versão. | Uma pessoa consegue importar a ISO do piloto e gerar os pacotes validados pela interface. A estrutura da tela acomoda outra origem com os mesmos componentes. | 1–2 semanas | Pendente |
-| 9 · Mais jogos e desempenho | Testar títulos com motores e exigências diferentes. Corrigir comportamento compartilhado, medir desempenho e registrar resultados por jogo, revisão, plataforma e aparelho. | Matriz publicada com os cenários testados, resultados reproduzíveis e limitações conhecidas. | Ciclos de 2–4 semanas | Pendente |
-| 10 · Lançamento e manutenção | Preparar instalação, documentação, atribuições, testes de regressão e um procedimento para atualizar dependências e aceitar novos perfis. | Primeira versão distribuível reproduz a conversão dos jogos anunciados em instalações limpas. | 1–2 semanas | Pendente |
+| 8 · Ampliação do piloto PS2 | Validar pelo menos um segundo título com motor ou exigência de hardware diferente. Medir desempenho, separar ajustes por edição e publicar a primeira matriz de compatibilidade. | Duas edições de jogos têm resultados reproduzíveis. A matriz mostra aparelho, versão, percurso testado, desempenho e limitações. | Ciclos de 2–4 semanas | Pendente |
+
+### B · Biblioteca e sistema instalável
+
+| Etapa | Trabalho | Critério para concluir | Estimativa | Estado |
+| --- | --- | --- | --- | --- |
+| 9 · Aplicativo e biblioteca | Criar a grade de ícones de consoles, o carrossel horizontal animado de capas e o fluxo de importação. Exibir progresso, cancelamento, compatibilidade e os jogos convertidos prontos para abrir. | Uma pessoa consegue usar o direcional para importar, localizar e abrir o piloto a partir da capa. O layout e os controles funcionam também em tela pequena. | A estimar após os pilotos | Pendente |
+| 10 · Integração Linux ARM64 | Adaptar a execução e a interface ao Linux. Testar primeiro em ambiente Linux controlado e depois num portátil de referência, registrando o custo da interface e o desempenho de cada título. | O aplicativo abre no Linux ARM64 e executa um título apropriado ao aparelho. Há resultados separados para fluidez da interface e para execução de jogos. | A estimar após o piloto ARM64 | Pendente |
+| 11 · Imagem instalável para portáteis | Selecionar uma revisão identificada de R36H ou R36S. Preparar uma imagem de teste para microSD, com inicialização direta na interface, armazenamento de saves e recuperação. Validar tela, áudio, controles e suspensão. | A imagem inicia em uma unidade física identificada, preserva o save após reiniciar e tem procedimento de recuperação testado. Outras revisões entram na matriz após teste próprio. | A estimar após a validação Linux | Pendente |
+| 12 · Imagem instalável para celulares | Selecionar um modelo com caminho de instalação e recuperação conhecido. Avaliar a base Linux com suporte ao modelo ou uma base Android para o dispositivo. Integrar tela, toque, áudio, Wi-Fi e gerenciamento de energia. | Uma imagem do Doideira inicializa em um celular físico identificado, executa a interface e o jogo de teste, suspende e retoma e tem procedimento de recuperação verificado. | A estimar após a seleção do modelo | Pendente |
+
+### C · Loja e instalação em um clique
+
+| Etapa | Trabalho | Critério para concluir | Estimativa | Estado |
+| --- | --- | --- | --- | --- |
+| 13 · Catálogo e compatibilidade | Criar fichas por console e edição, metadados e capas autorizadas. Relacionar a edição aos aparelhos testados. Separar os conteúdos disponíveis para download das fichas que oferecem importação da cópia do usuário. | A loja lista o estado de compatibilidade para o aparelho, exibe o fluxo de obtenção de cada título e permite pesquisar pelo console. | A estimar após a biblioteca | Pendente |
+| 14 · Instalação automatizada | Integrar catálogo, download ou importação, verificação de integridade, recompilação, empacotamento e instalação. Registrar versões, salvar progresso e lidar com falta de espaço, falha de rede e cancelamento. | Em um aparelho suportado, uma ação pela ficha do jogo inicia um fluxo que termina com o título pronto no carrossel. Uma falha intermediária permite tentar novamente sem corromper a biblioteca nem os saves. | A estimar após a integração do catálogo | Pendente |
+| 15 · Primeira versão do sistema e manutenção | Preparar builds reproduzíveis no GitHub, pacotes e atualizações verificáveis, documentação de instalação e recuperação e testes de regressão. Conferir as licenças dos componentes e a autorização dos conteúdos distribuídos. | Em instalação limpa de cada modelo anunciado, o sistema inicia, acessa a loja, instala e abre um jogo validado. A atualização ou recuperação preserva os saves no cenário testado. | A estimar após a primeira instalação completa | Pendente |
+
+### D · Expansão para outros consoles
+
+| Etapa | Trabalho | Critério para concluir | Estimativa | Estado |
+| --- | --- | --- | --- | --- |
+| 16 · Viabilidade e piloto de PS3 | Avaliar recompiladores, formato de entrada, dependências de hardware e primeiros aparelhos candidatos. Criar o módulo e validar um homebrew e um jogo piloto, registrando execução nativa, fidelidade e desempenho. | A etapa entrega um relatório de viabilidade. O console só entra como suportado após um piloto passar do início ao fim em destino identificado e pelo fluxo de instalação da loja. | Pesquisa e piloto próprios | Pendente |
+| 17 · Viabilidade e piloto de Xbox 360 | Repetir a avaliação para código, gráficos e serviços do Xbox 360, reaproveitando catálogo, biblioteca, instalação e testes comuns. | A etapa entrega um relatório de viabilidade. O console só entra como suportado após um piloto passar do início ao fim em destino identificado e pelo fluxo de instalação da loja. | Pesquisa e piloto próprios | Pendente |
+| 18 · Ampliação do catálogo e dos aparelhos | Adicionar consoles e modelos conforme as provas de viabilidade. Repetir a validação por edição e aparelho e atualizar a matriz quando houver regressões. | Cada inclusão tem revisão do aparelho, edição do jogo, resultados reproduzíveis e integração verificada com a loja e a biblioteca. | Ciclos de expansão | Pendente |
 
 ## Regra de avanço
 
@@ -56,3 +81,4 @@ As estimativas indicam dias úteis de trabalho, excluindo a espera entre autoriz
 | 05/12/2026 | 1 · Pesquisa e primeiro alvo | Execução nativa e fidelidade definidas. PS2Recomp escolhido como base inicial, com PCSX2 para comparação e PS2SDK para o homebrew próprio de diagnóstico. As duas ferramentas do PS2Recomp foram compiladas no Windows e geraram C++ de um ELF de teste. Revisões, critérios de aceitação e limites da sondagem registrados na base técnica. |
 | 05/12/2026 | Repositório | Doideira definido como nome do projeto. O desenvolvimento, os testes e os builds serão organizados em [Onigui/Doideira](https://github.com/Onigui/Doideira). A etapa 2 aguarda autorização. |
 | 05/12/2026 | Visão do sistema | Registradas a grade de consoles, a biblioteca de jogos convertidos em carrossel e as referências de interface R36H e R36S. |
+| 05/12/2026 | Revisão do cronograma | O plano passou a cobrir o sistema instalável em portáteis e celulares, a loja com instalação automatizada e a expansão para PS3, Xbox 360 e outros consoles. A etapa 2 continua aguardando autorização. |

@@ -1,6 +1,6 @@
 # Doideira
 
-O Doideira é um projeto em desenvolvimento para executar jogos de console nativamente em outros sistemas. O primeiro console de origem é o PlayStation 2. Os destinos iniciais são Windows x64 e Android ARM64.
+O Doideira é um projeto de sistema de jogos instalável em aparelhos compatíveis. A visão é reunir uma loja, instalação automatizada e uma biblioteca que organiza os jogos por console e exibe suas capas em um carrossel. O primeiro console de origem é o PlayStation 2. Windows x64 e Android ARM64 são os primeiros destinos do conversor.
 
 A meta é preservar o comportamento dos jogos, incluindo gráficos, áudio, controles, ritmo e saves. O projeto combina recompilação estática com uma camada de compatibilidade. Cada versão de jogo será validada com testes de execução antes de ser declarada compatível.
 
