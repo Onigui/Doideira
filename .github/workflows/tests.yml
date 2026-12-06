@@ -9,13 +9,13 @@ permissions:
   contents: read
 
 jobs:
-  iso-import:
+  checks:
     strategy:
       fail-fast: false
       matrix:
         os: [windows-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -26,3 +26,9 @@ jobs:
           cache: pip
       - run: python -m pip install -r requirements.txt
       - run: python -m unittest discover -s tests -v
+      - name: Compilar e executar o PS2Recomp
+        if: runner.os == 'Linux'
+        env:
+          CMAKE_GENERATOR: Ninja
+          DOIDEIRA_RECOMP_TEST_CACHE: ${{ runner.temp }}/doideira-tools
+        run: python -m unittest discover -s tests -p test_ps2_recompile.py -k RealRecompileTest -v

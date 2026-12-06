@@ -28,6 +28,28 @@ def make_test_elf(*, machine=8, entry=0x100000, segment_offset=84):
     return header + segment + struct.pack("<II", 0x03E00008, 0)
 
 
+def write_test_iso(image, config=BOOT_CONFIG, files=None):
+    disc = PyCdlib()
+    disc.new(interchange_level=3, vol_ident="DOIDEIRA_TEST")
+    try:
+        if config is not None:
+            disc.add_fp(io.BytesIO(config), len(config), iso_path="/SYSTEM.CNF;1")
+        if files is None:
+            files = {"/SLUS_123.45;1": make_test_elf()}
+        directories = set()
+        for path, contents in files.items():
+            parent = ""
+            for name in path.split("/")[1:-1]:
+                parent += "/" + name
+                if parent not in directories:
+                    disc.add_directory(iso_path=parent)
+                    directories.add(parent)
+            disc.add_fp(io.BytesIO(contents), len(contents), iso_path=path)
+        disc.write(str(image))
+    finally:
+        disc.close()
+
+
 class ImportIsoTests(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
@@ -37,25 +59,7 @@ class ImportIsoTests(unittest.TestCase):
         self.destination = self.root / "saída de teste"
 
     def make_iso(self, config=BOOT_CONFIG, files=None):
-        disc = PyCdlib()
-        disc.new(interchange_level=3, vol_ident="DOIDEIRA_TEST")
-        try:
-            if config is not None:
-                disc.add_fp(io.BytesIO(config), len(config), iso_path="/SYSTEM.CNF;1")
-            if files is None:
-                files = {"/SLUS_123.45;1": make_test_elf()}
-            directories = set()
-            for path, contents in files.items():
-                parent = ""
-                for name in path.split("/")[1:-1]:
-                    parent += "/" + name
-                    if parent not in directories:
-                        disc.add_directory(iso_path=parent)
-                        directories.add(parent)
-                disc.add_fp(io.BytesIO(contents), len(contents), iso_path=path)
-            disc.write(str(self.image))
-        finally:
-            disc.close()
+        write_test_iso(self.image, config, files)
 
     def assert_import_error(self, message):
         with self.assertRaisesRegex(IsoImportError, message):
