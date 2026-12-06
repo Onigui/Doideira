@@ -16,6 +16,12 @@ O PS2 é o primeiro console. A identidade visual do aplicativo deve servir a out
 
 A primeira versão abre com o PS2 como origem e pode identificar essa origem automaticamente quando a imagem permitir. Um seletor de console passa a fazer sentido quando houver mais de um console disponível. A incorporação de um segundo console será planejada após a validação do piloto e depende de nova autorização.
 
+No sistema Doideira, a tela inicial apresenta os ícones dos consoles em grade. Ao selecionar um console, a biblioteca abre um carrossel horizontal com as capas dos jogos daquele console já convertidos e prontos para abrir. Ao navegar para a esquerda ou para a direita, as capas deslizam e a próxima fica em destaque. O direcional deve permitir percorrer a grade e o carrossel, confirmar o jogo em foco e voltar à grade. A loja tem entrada própria para encontrar jogos novos.
+
+## Referências para portáteis
+
+R36H e R36S são referências para testar navegação com direcional, legibilidade em tela pequena e fluidez do carrossel em hardware modesto. A compatibilidade da interface, a instalação do sistema e a execução de cada jogo são verificações separadas. Para uma futura imagem instalável, registrar modelo, revisão da placa e painel da unidade testada. Outros aparelhos da família entram na matriz à medida que forem verificados. Os primeiros marcos de execução nativa do PS2 continuam no Windows e no Android ARM64. [ArkOS para a família R3XS](https://github.com/mykofzone/AeolusUX-ArkOS-R3XS#r33s--r35s--r36s--r36h) · [Variantes de hardware](https://handhelds.wiki/R36S_Clones)
+
 ## Etapas e critérios de conclusão
 
 As estimativas indicam dias úteis de trabalho, excluindo a espera entre autorizações. São faixas iniciais, sem datas prometidas. As etapas de compatibilidade serão reestimadas assim que houver resultados do piloto.
@@ -49,3 +55,4 @@ As estimativas indicam dias úteis de trabalho, excluindo a espera entre autoriz
 | 05/12/2026 | 0 · Direção da interface | PS2 definido como primeira origem. Identidade visual e estrutura da interface passam a prever expansão para outros consoles. |
 | 05/12/2026 | 1 · Pesquisa e primeiro alvo | Execução nativa e fidelidade definidas. PS2Recomp escolhido como base inicial, com PCSX2 para comparação e PS2SDK para o homebrew próprio de diagnóstico. As duas ferramentas do PS2Recomp foram compiladas no Windows e geraram C++ de um ELF de teste. Revisões, critérios de aceitação e limites da sondagem registrados na base técnica. |
 | 05/12/2026 | Repositório | Doideira definido como nome do projeto. O desenvolvimento, os testes e os builds serão organizados em [Onigui/Doideira](https://github.com/Onigui/Doideira). A etapa 2 aguarda autorização. |
+| 05/12/2026 | Visão do sistema | Registradas a grade de consoles, a biblioteca de jogos convertidos em carrossel e as referências de interface R36H e R36S. |
