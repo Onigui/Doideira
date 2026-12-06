@@ -28,6 +28,17 @@ def run_logged(command: list[str], directory: Path, log: Path, env: dict | None 
         raise RecompileError(f"{Path(command[0]).name} terminou com código {result.returncode}. Consulte {log}.")
 
 
+def build_environment() -> dict:
+    env = os.environ.copy()
+    env["PATH"] = os.pathsep.join((str(Path(sys.executable).parent), env.get("PATH", "")))
+    if os.name == "nt":
+        # Vale para o Git iniciado pelo CMake e seus submódulos, sem alterar o Git do usuário.
+        index = int(env.get("GIT_CONFIG_COUNT", "0"))
+        env.update({f"GIT_CONFIG_KEY_{index}": "core.longpaths", f"GIT_CONFIG_VALUE_{index}": "true"})
+        env["GIT_CONFIG_COUNT"] = str(index + 1)
+    return env
+
+
 def prepare_tools(cache: Path) -> Path:
     cache = cache.expanduser().resolve()
     installed = cache / "ps2recomp" / CACHE_VERSION / REVISION
@@ -36,18 +47,11 @@ def prepare_tools(cache: Path) -> Path:
             raise RecompileError(f"Instalação incompleta do PS2Recomp em {installed}. Use outro cache.")
         return installed
 
-    env = os.environ.copy()
-    env["PATH"] = os.pathsep.join((str(Path(sys.executable).parent), env.get("PATH", "")))
+    env = build_environment()
     git = shutil.which("git", path=env["PATH"])
     cmake = shutil.which("cmake", path=env["PATH"])
     if not git or not cmake:
         raise RecompileError("A instalação do PS2Recomp precisa de Git, CMake e um compilador C++20.")
-    if os.name == "nt":
-        # Vale para o Git iniciado pelo CMake e seus submódulos, sem alterar o Git do usuário.
-        index = int(env.get("GIT_CONFIG_COUNT", "0"))
-        env.update({f"GIT_CONFIG_KEY_{index}": "core.longpaths", f"GIT_CONFIG_VALUE_{index}": "true"})
-        env["GIT_CONFIG_COUNT"] = str(index + 1)
-
     installed.parent.mkdir(parents=True, exist_ok=True)
     # Manter o build fora do cache evita caminhos muito longos em dependências do Windows.
     with tempfile.TemporaryDirectory(prefix="d2-") as work, tempfile.TemporaryDirectory(

@@ -6,7 +6,7 @@ A meta é preservar o comportamento dos jogos, incluindo gráficos, áudio, cont
 
 ## Estado do projeto
 
-O importador e a tradução para C++ estão disponíveis. O primeiro alvo de execução continua sendo um programa de diagnóstico próprio de PS2.
+O importador, a tradução para C++ e o primeiro diagnóstico nativo para Windows x64 estão disponíveis. A execução de jogos completos será validada em etapas posteriores.
 
 - [Cronograma e progresso](CRONOGRAMA.md)
 - [Base técnica e critérios de validação](BASE_TECNICA.md)
@@ -33,7 +33,20 @@ python -m doideira recompile "saida/importado" "saida/recompilado"
 
 Na primeira execução, o Doideira prepara o analisador e o recompilador da revisão fixada do [PS2Recomp](https://github.com/ran-j/PS2Recomp/tree/ccc1655f4fe015b1615eb1a5d63e15acf6d69561). São necessários Git, CMake 3.21 ou superior, um compilador C++20 e acesso à internet para obter as fontes e as dependências. O cache padrão fica em `%LOCALAPPDATA%\Doideira` no Windows e `~/.cache/Doideira` no Linux. A opção `--tool-cache` permite usar outro diretório. Para um ELF com poucos símbolos, `--function-map caminho.csv` usa um CSV exportado no formato do Ghidra aceito pelo PS2Recomp.
 
-A saída inclui `output/` com as fontes C++, `recomp.toml`, os logs do analisador e do recompilador e `recompile.json` com a revisão das ferramentas e os hashes do ELF, da configuração, dos binários das ferramentas e do código gerado. Em caso de erro de recompilação, a pasta pode conter logs e arquivos parciais. `recompile.json` é publicado depois da geração verificada. A primeira execução do código traduzido, com a camada de compatibilidade, fica para a etapa seguinte.
+A saída inclui `output/` com as fontes C++, `recomp.toml`, os logs do analisador e do recompilador e `recompile.json` com a revisão das ferramentas e os hashes do ELF, da configuração, dos binários das ferramentas e do código gerado. Em caso de erro de recompilação, a pasta pode conter logs e arquivos parciais. `recompile.json` é publicado depois da geração verificada.
+
+## Verificar a execução nativa no Windows x64
+
+Use PowerShell na raiz do repositório e o ambiente C++20 para Windows x64, com Git e CMake no `PATH`. O script prepara o assembler e o linker do Emotion Engine a partir da versão fixada do PS2DEV. Quem já tem essas ferramentas pode usar `--ps2-bin` para indicar o diretório `ee/bin`.
+
+```powershell
+.\tools\prepare-ps2dev-windows.ps1
+python -m doideira native-diagnostic "saida/diagnostico"
+```
+
+O comando monta o ELF de [`sum.s`](native/diagnostic/sum.s), cria uma ISO própria, importa e recompila o ELF e liga o C++ gerado à camada de compatibilidade do PS2Recomp. Na pasta `native/` ficam `doideira-diagnostic.exe` e o `boot.elf` de que ele precisa para carregar os segmentos. O diagnóstico usa uma chamada de função, um laço, um desvio e uma escrita em RAM. `native-diagnostic.json` e `native-run.log` registram o resultado de quatro entradas. O diagnóstico roda no console de texto, sem BIOS original ou emulador externo.
+
+Para repetir uma execução, entre em `saida/diagnostico/native` e use `./doideira-diagnostic.exe boot.elf 12`. O resultado esperado é `DOIDEIRA_RESULT limit=12 return=78 memory=78`.
 
 ## Executar os testes
 
@@ -41,4 +54,4 @@ A saída inclui `output/` com as fontes C++, `recomp.toml`, os logs do analisado
 python -m unittest discover -s tests -v
 ```
 
-Os testes criam as imagens de entrada durante a execução. O GitHub Actions roda a suíte em Windows e Linux. A verificação com o PS2Recomp real é ativada com `DOIDEIRA_RECOMP_TEST_CACHE` apontando para a pasta de cache das ferramentas. A CI usa esse modo no Linux.
+Os testes criam as imagens de entrada durante a execução. O GitHub Actions roda a suíte em Windows e Linux. A verificação com o PS2Recomp real é ativada com `DOIDEIRA_RECOMP_TEST_CACHE` apontando para a pasta de cache das ferramentas. A CI usa esse modo no Linux e verifica a compilação e a execução do diagnóstico nativo no Windows.

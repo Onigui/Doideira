@@ -15,7 +15,7 @@ jobs:
       matrix:
         os: [windows-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -32,3 +32,17 @@ jobs:
           CMAKE_GENERATOR: Ninja
           DOIDEIRA_RECOMP_TEST_CACHE: ${{ runner.temp }}/doideira-tools
         run: python -m unittest discover -s tests -p test_ps2_recompile.py -k RealRecompileTest -v
+      - name: Executar o diagnóstico nativo do PS2 no Windows x64
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ps2dev = Join-Path $env:RUNNER_TEMP 'ee-tools'
+          $diagnostic = Join-Path $env:RUNNER_TEMP 'native-diagnostic'
+          ./tools/prepare-ps2dev-windows.ps1 -OutputRoot $ps2dev
+          python -m doideira native-diagnostic $diagnostic --ps2-bin (Join-Path $ps2dev 'ee/bin')
+          if ($LASTEXITCODE) {
+            Get-ChildItem -Path "$diagnostic/*.log", "$diagnostic/recompilado/*.log", "$env:LOCALAPPDATA/Doideira/*.log" -ErrorAction SilentlyContinue |
+              ForEach-Object { Write-Output $_.Name; Get-Content $_.FullName -Tail 50 }
+            exit 1
+          }
+          Get-Content (Join-Path $diagnostic 'native-diagnostic.json')

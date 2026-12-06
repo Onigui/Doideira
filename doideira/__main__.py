@@ -4,6 +4,7 @@ import argparse
 import sys
 from pathlib import Path
 
+from .native_diagnostic import DEFAULT_EE_BIN, build_native_diagnostic
 from .ps2_iso import IsoImportError, import_iso
 from .ps2_recompile import recompile_import
 from .ps2recomp_tools import DEFAULT_CACHE, RecompileError
@@ -20,6 +21,10 @@ def main() -> int:
     recompile_parser.add_argument("destino", type=Path, help="Pasta nova para C++, configuração e logs")
     recompile_parser.add_argument("--tool-cache", type=Path, default=DEFAULT_CACHE, help="Pasta de cache do PS2Recomp")
     recompile_parser.add_argument("--function-map", type=Path, help="CSV de funções exportado pelo Ghidra")
+    diagnostic_parser = commands.add_parser("native-diagnostic", help="Compila e verifica o diagnóstico Windows x64")
+    diagnostic_parser.add_argument("destino", type=Path, help="Pasta nova para o diagnóstico e seus logs")
+    diagnostic_parser.add_argument("--ps2-bin", type=Path, default=DEFAULT_EE_BIN, help="Pasta ee/bin do PS2DEV")
+    diagnostic_parser.add_argument("--tool-cache", type=Path, default=DEFAULT_CACHE, help="Pasta de cache do PS2Recomp")
     args = parser.parse_args()
 
     try:
@@ -27,10 +32,14 @@ def main() -> int:
             manifest = import_iso(args.imagem, args.destino)
             print(f"ELF extraído de {manifest['boot']['disc_path']}.")
             print(f"Manifesto: {args.destino / 'manifest.json'}")
-        else:
+        elif args.command == "recompile":
             recompile_import(args.importacao, args.destino, args.tool_cache, args.function_map)
             print(f"Fontes C++ geradas em {args.destino / 'output'}.")
             print(f"Relatório: {args.destino / 'recompile.json'}")
+        else:
+            result = build_native_diagnostic(args.destino, args.ps2_bin, args.tool_cache)
+            print(f"Diagnóstico Windows x64 aprovado em {len(result['cases'])} casos.")
+            print(f"Relatório: {args.destino / 'native-diagnostic.json'}")
     except (IsoImportError, RecompileError, OSError) as error:
         print(f"Erro: {error}", file=sys.stderr)
         return 1
