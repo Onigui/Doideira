@@ -39,7 +39,7 @@ jobs:
           $ps2dev = Join-Path $env:RUNNER_TEMP 'ee-tools'
           $diagnostic = Join-Path $env:RUNNER_TEMP 'native-diagnostic'
           ./tools/prepare-ps2dev-windows.ps1 -OutputRoot $ps2dev
-          python -m doideira native-diagnostic $diagnostic --ps2-bin (Join-Path $ps2dev 'ee/bin')
+          python -X utf8 -m doideira native-diagnostic $diagnostic --ps2-bin (Join-Path $ps2dev 'ee/bin')
           if ($LASTEXITCODE) {
             Get-ChildItem -Path "$diagnostic/*.log", "$diagnostic/recompilado/*.log", "$env:LOCALAPPDATA/Doideira/*.log" -ErrorAction SilentlyContinue |
               ForEach-Object { Write-Output $_.Name; Get-Content $_.FullName -Tail 50 }

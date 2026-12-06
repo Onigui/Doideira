@@ -75,7 +75,6 @@ def prepare_tools(cache: Path) -> Path:
                 cmake, "-S", str(source), "-B", str(build), "-DCMAKE_BUILD_TYPE=Debug",
                 "-DPS2X_BUILD_RUNTIME=OFF", "-DPS2X_BUILD_STUDIO=OFF", "-DPS2X_BUILD_TEST=OFF",
                 f"-DCMAKE_PROJECT_PS2RetroX_INCLUDE={compiler_options.as_posix()}",
-                "-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded$<$<CONFIG:Debug>:Debug>",
             ],
             [cmake, "--build", str(build), "--config", "Debug", "--parallel", "4", "--target", *TOOL_NAMES],
         ]
