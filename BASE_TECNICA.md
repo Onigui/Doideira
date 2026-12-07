@@ -58,4 +58,12 @@ O diagnóstico próprio é montado para o R5900 com o assembler e o linker do PS
 
 O build deste diagnóstico usa LLVM-MinGW 23.1.7 em Windows. A revisão fixada de `ps2xRuntime` contém atributos GNU no código do Graphics Synthesizer que impediram a compilação com MSVC. O instalador de ferramentas consegue preparar o LLVM-MinGW com uma versão e um SHA-256 fixados.
 
-Durante a montagem inicial, o linker deu a `.reginfo` e `.text` o mesmo endereço virtual. O PS2Recomp traduziu bytes de metadados como instruções para parte de `_start`, embora o relatório de geração não apontasse erro. O diagnóstico usa um endereço explícito para `.text` e passa nas verificações de retorno e RAM. A seleção de seção em outros ELFs com esse layout ainda precisa de teste e eventual correção. Esse caso deve entrar nas comparações da etapa 5.
+Durante a montagem inicial, o linker deu a `.reginfo` e `.text` o mesmo endereço virtual. O PS2Recomp traduziu bytes de metadados como instruções para parte de `_start`, embora o relatório de geração não apontasse erro. O diagnóstico usa um endereço explícito para `.text` e passa nas verificações de retorno e RAM.
+
+## Comparação com PS2 físico
+
+O comando `native-compare` verifica 192 resultados registrados pelo ps2autotests em um PS2 real. A comparação cobre 16 operações inteiras do Emotion Engine e 12 pares de operandos nomeados da referência. Cada resultado é comparado em 128 bits no registrador de destino e na RAM. O relatório guarda os hashes da referência, do executável e do ELF. Dois testes com a mesma entrada produziram o mesmo relatório byte a byte. [Referência preservada](reference/ps2autotests/README.md)
+
+A sonda de importação confirma que uma ISO truncada é rejeitada. A sonda de tradução compara a palavra da entrada no segmento ELF carregável com a palavra que o PS2Recomp identificou no C++ gerado. Com o layout normal, a palavra corresponde. No caso proposital com seções sobrepostas, o endereço `0x00100018` contém `0x10e00003` no segmento executável e o C++ registra `0x800300b4`. A leitura incorreta foi reproduzida e registrada. A correção geral da seleção de seção continua pendente no recompilador.
+
+A comparação registra a primeira divergência com a fase, a operação e os valores disponíveis. Se o registrador divergir da referência, o relatório aponta a CPU. Se o registrador coincidir, mas a RAM divergir ou o executor falhar, aponta a execução. Este conjunto cobre as operações selecionadas do Emotion Engine. Vídeo, áudio, controles, saves e o percurso de um jogo inteiro precisam de suas próprias verificações.
