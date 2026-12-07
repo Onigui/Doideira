@@ -54,3 +54,10 @@ jobs:
           }
           $report = Get-Content (Join-Path $comparison 'native-comparison.json') -Raw | ConvertFrom-Json
           $report.probes | ConvertTo-Json -Depth 5
+          $build = Join-Path $diagnostic 'build'
+          cmake -S native/diagnostic -B $build -DDOIDEIRA_BUILD_BOOT=ON
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cmake --build $build --config Release --target doideira-boot --parallel 6
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $boot = Start-Process -FilePath (Join-Path $build 'doideira-boot.exe') -WindowStyle Hidden -PassThru -Wait
+          if ($boot.ExitCode -ne 2) { throw "O executor não rejeitou a chamada sem argumentos." }

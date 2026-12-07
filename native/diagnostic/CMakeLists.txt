@@ -32,12 +32,24 @@ FetchContent_Declare(ps2recomp
     GIT_REPOSITORY https://github.com/ran-j/PS2Recomp.git
     GIT_TAG "${PS2RECOMP_REVISION}"
     PATCH_COMMAND "${CMAKE_COMMAND}" -DSOURCE_DIR=<SOURCE_DIR> -P "${CMAKE_CURRENT_SOURCE_DIR}/allow-overlay-reservations.cmake"
+    COMMAND "${CMAKE_COMMAND}" -DSOURCE_DIR=<SOURCE_DIR> -P "${CMAKE_CURRENT_SOURCE_DIR}/expose-dispatch-result.cmake"
 )
 FetchContent_MakeAvailable(ps2recomp)
 
-file(GLOB guest_sources CONFIGURE_DEPENDS "${DOIDEIRA_GENERATED}/*.cpp")
-add_executable(doideira-diagnostic main.cpp ${guest_sources})
-target_compile_features(doideira-diagnostic PRIVATE cxx_std_20)
-target_include_directories(doideira-diagnostic PRIVATE "${DOIDEIRA_GENERATED}")
-target_link_libraries(doideira-diagnostic PRIVATE ps2_runtime)
-install(TARGETS doideira-diagnostic RUNTIME DESTINATION . COMPONENT doideira-diagnostic)
+file(TO_CMAKE_PATH "${DOIDEIRA_GENERATED}" guest_directory)
+file(GLOB guest_sources CONFIGURE_DEPENDS "${guest_directory}/*.cpp")
+option(DOIDEIRA_BUILD_BOOT "Build the PS2 startup runner" OFF)
+if(DOIDEIRA_BUILD_BOOT)
+    set(runner doideira-boot)
+    add_executable(${runner} boot.cpp ${guest_sources})
+    target_compile_options(${runner} PRIVATE -msse4.1)
+    set_target_properties(${runner} PROPERTIES UNITY_BUILD ON UNITY_BUILD_BATCH_SIZE 128)
+    set_source_files_properties("${guest_directory}/register_functions.cpp" PROPERTIES SKIP_UNITY_BUILD_INCLUSION ON)
+else()
+    set(runner doideira-diagnostic)
+    add_executable(${runner} main.cpp ${guest_sources})
+endif()
+target_compile_features(${runner} PRIVATE cxx_std_20)
+target_include_directories(${runner} PRIVATE "${guest_directory}")
+target_link_libraries(${runner} PRIVATE ps2_runtime)
+install(TARGETS ${runner} RUNTIME DESTINATION . COMPONENT ${runner})

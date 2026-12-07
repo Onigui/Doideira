@@ -49,6 +49,24 @@ O comando monta o ELF de [`sum.s`](native/diagnostic/sum.s), cria uma ISO própr
 
 Para repetir uma execução, entre em `saida/diagnostico/native` e use `./doideira-diagnostic.exe boot.elf 12`. O resultado esperado é `DOIDEIRA_RESULT limit=12 return=78 memory=78`.
 
+## Investigar a inicialização de um jogo no Windows x64
+
+Use a mesma sessão do PowerShell preparada com LLVM-MinGW e Ninja. O processador precisa ter SSE4.1 para o código vetorial gerado. Informe o diretório `output` do comando `recompile` e execute a sonda com o `boot.elf` desse mesmo resultado e a ISO usada na importação.
+
+```powershell
+cmake -S native/diagnostic -B saida/boot-windows -G Ninja -DDOIDEIRA_BUILD_BOOT=ON `
+  -DPS2RECOMP_REVISION=ccc1655f4fe015b1615eb1a5d63e15acf6d69561 `
+  "-DDOIDEIRA_GENERATED=$((Resolve-Path saida/recompilado/output).Path)"
+cmake --build saida/boot-windows --target doideira-boot --parallel 6
+$iso = "caminho/do/jogo.iso"
+New-Item -ItemType Directory saida/disco | Out-Null
+tar.exe -xf $iso -C saida/disco
+& ./saida/boot-windows/doideira-boot.exe ./saida/recompilado/boot.elf $iso ./saida/disco 2>&1 |
+  Tee-Object -FilePath ./saida/boot-windows/execucao.log
+```
+
+A sonda usa a ISO para leituras por setor e a pasta extraída para os serviços que abrem arquivos pelo nome. Ela abre a janela do runtime e executa o código recompilado pelo escalonador do Emotion Engine. O log registra a entrada e, caso o runtime reporte uma função ausente, o endereço da primeira falha. Nesse caso o processo retorna código 3. Consulte o log de tradução e o de execução ao avaliar a compatibilidade.
+
 ## Comparar com resultados de um PS2 físico
 
 Depois de criar o diagnóstico atualizado, rode a comparação na mesma sessão do PowerShell. Se o PS2DEV estiver em outro local, use `--ps2-bin` também neste comando.
