@@ -10,7 +10,7 @@ from pathlib import Path
 
 from pycdlib import PyCdlib
 
-from .ps2_iso import import_iso
+from .ps2_iso import ELF_HEADER, PROGRAM_HEADER, import_iso
 from .ps2_recompile import recompile_import, sha256_file
 from .ps2recomp_tools import DEFAULT_CACHE, REVISION, RecompileError, build_environment, run_logged
 
@@ -45,13 +45,13 @@ def verify_x64(executable: Path) -> None:
     raise RecompileError("O executável gerado não é um PE x64 do Windows.")
 
 
-def execute_diagnostic(binary: Path, arguments: list[str], output) -> subprocess.CompletedProcess:
+def execute_diagnostic(binary: Path, arguments: list[str], output, elf: str = "boot.elf") -> subprocess.CompletedProcess:
     # O processo precisa rodar mesmo sem o compilador e o PS2DEV no PATH.
     windows = Path(os.environ.get("SystemRoot", r"C:\Windows"))
     environment = {**os.environ, "PATH": str(windows / "System32")}
     try:
         run = subprocess.run(
-            [str(binary), "boot.elf", *arguments], cwd=binary.parent, env=environment,
+            [str(binary), elf, *arguments], cwd=binary.parent, env=environment,
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=30,
         )
     except subprocess.TimeoutExpired as error:
@@ -72,6 +72,31 @@ def verify_execution(binary: Path, log: Path) -> list[dict]:
                 raise RecompileError(f"Resultado incorreto para limite {limit}. Consulte {log}.")
             checks.append({"limit": limit, "return": expected, "memory": expected})
     return checks
+
+
+def verify_overlay_reservations(binary: Path, log: Path) -> None:
+    elf = (binary.parent / "boot.elf").read_bytes()
+    fields = list(ELF_HEADER.unpack_from(elf))
+    table_end = fields[5] + fields[9] * fields[10]
+    # O linker alinha o primeiro segmento a 4 KiB e deixa espaço após a tabela.
+    if any(elf[table_end:table_end + PROGRAM_HEADER.size]):
+        raise RecompileError("O ELF de diagnóstico não tem espaço para o segmento de teste.")
+    fields[10] += 1
+    probe = binary.parent / "overlay-test.elf"
+    with log.open("wb") as output:
+        try:
+            for file_size in (0, 4):
+                payload = bytearray(elf)
+                ELF_HEADER.pack_into(payload, 0, *fields)
+                PROGRAM_HEADER.pack_into(payload, table_end, 1, 0, 0x05000000, 0x05000000, file_size, 256, 7, 128)
+                probe.write_bytes(payload)
+                result = execute_diagnostic(binary, ["--load-only"], output, probe.name)
+                if file_size == 0 and (result.returncode or b"DOIDEIRA_ELF_LOADED" not in result.stdout):
+                    raise RecompileError(f"O carregador recusou a reserva vazia. Consulte {log}.")
+                if file_size != 0 and (not result.returncode or b"exceeds RDRAM bounds" not in result.stdout):
+                    raise RecompileError(f"O carregador não identificou o segmento inválido. Consulte {log}.")
+        finally:
+            probe.unlink(missing_ok=True)
 
 
 def link_diagnostic(linker: Path, elf: Path, objects: list[Path], *, isolated_text: bool) -> None:
@@ -133,6 +158,7 @@ def build_native_diagnostic(destination: Path, ps2_bin: Path, cache: Path) -> di
     shutil.copyfile(translated / "boot.elf", package / "boot.elf")
     verify_x64(binary)
     cases = verify_execution(binary, destination / "native-run.log")
+    verify_overlay_reservations(binary, destination / "native-loader.log")
     result = {
         "machine": "windows-x64",
         "executable": "native/doideira-diagnostic.exe",
@@ -140,6 +166,7 @@ def build_native_diagnostic(destination: Path, ps2_bin: Path, cache: Path) -> di
         "guest_elf_sha256": sha256_file(elf),
         "ps2recomp_revision": REVISION,
         "cases": cases,
+        "loader_overlay_reservation_test": "passed",
     }
     (destination / "native-diagnostic.json").write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     return result

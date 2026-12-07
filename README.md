@@ -33,7 +33,7 @@ python -m doideira recompile "saida/importado" "saida/recompilado"
 
 Na primeira execução, o Doideira prepara o analisador e o recompilador da revisão fixada do [PS2Recomp](https://github.com/ran-j/PS2Recomp/tree/ccc1655f4fe015b1615eb1a5d63e15acf6d69561). São necessários Git, CMake 3.21 ou superior, um compilador C++20 e acesso à internet para obter as fontes e as dependências. O cache padrão fica em `%LOCALAPPDATA%\Doideira` no Windows e `~/.cache/Doideira` no Linux. A opção `--tool-cache` permite usar outro diretório. Para um ELF com poucos símbolos, `--function-map caminho.csv` usa um CSV exportado no formato do Ghidra aceito pelo PS2Recomp.
 
-A saída inclui `output/` com as fontes C++, `recomp.toml`, os logs do analisador e do recompilador e `recompile.json` com a revisão das ferramentas e os hashes do ELF, da configuração, dos binários das ferramentas e do código gerado. Em caso de erro de recompilação, a pasta pode conter logs e arquivos parciais. `recompile.json` é publicado depois da geração verificada.
+A saída inclui `output/` com as fontes C++, `recomp.toml`, os logs do analisador e do recompilador e `recompile.json` com a revisão das ferramentas e os hashes do ELF, da configuração, dos binários das ferramentas e do código gerado. Alguns ELFs permitem gerar fontes mesmo com erros de tradução. O comando informa esses erros e os registra no relatório para apoiar o diagnóstico de compatibilidade.
 
 ## Verificar a execução nativa no Windows x64
 

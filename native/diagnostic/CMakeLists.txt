@@ -31,6 +31,7 @@ FetchContent_Declare(raylib
 FetchContent_Declare(ps2recomp
     GIT_REPOSITORY https://github.com/ran-j/PS2Recomp.git
     GIT_TAG "${PS2RECOMP_REVISION}"
+    PATCH_COMMAND "${CMAKE_COMMAND}" -DSOURCE_DIR=<SOURCE_DIR> -P "${CMAKE_CURRENT_SOURCE_DIR}/allow-overlay-reservations.cmake"
 )
 FetchContent_MakeAvailable(ps2recomp)
 

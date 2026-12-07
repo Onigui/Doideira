@@ -102,6 +102,8 @@ def recompile_import(imported: Path, destination: Path, cache: Path, function_ma
     }
     if REGISTRATION not in files or DECLARATIONS not in files:
         raise RecompileError("O recompilador não gerou os arquivos de registro e declarações. Consulte recompiler.log.")
+    log_text = recompile_log.read_text(encoding="utf-8", errors="replace")
+    totals = re.search(r"^Warnings: (\d+), errors: (\d+)$", log_text, re.MULTILINE)
 
     report = {
         "schema_version": 1,
@@ -118,6 +120,7 @@ def recompile_import(imported: Path, destination: Path, cache: Path, function_ma
         "configuration": {"path": configuration.name, "sha256": sha256_file(configuration)},
         "function_map": {"path": map_copy.name, "sha256": sha256_file(map_copy)} if function_map else None,
         "logs": {"analyzer": analysis_log.name, "recompiler": recompile_log.name},
+        "translator_diagnostics": {"warnings": int(totals[1]), "errors": int(totals[2])} if totals else None,
         "generated_sources": files,
     }
     pending = destination / "recompile.json.tmp"

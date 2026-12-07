@@ -38,8 +38,11 @@ def main() -> int:
             print(f"ELF extraído de {manifest['boot']['disc_path']}.")
             print(f"Manifesto: {args.destino / 'manifest.json'}")
         elif args.command == "recompile":
-            recompile_import(args.importacao, args.destino, args.tool_cache, args.function_map)
+            report = recompile_import(args.importacao, args.destino, args.tool_cache, args.function_map)
             print(f"Fontes C++ geradas em {args.destino / 'output'}.")
+            diagnostics = report["translator_diagnostics"]
+            if diagnostics and diagnostics["errors"]:
+                print(f"O tradutor registrou {diagnostics['errors']} erros. Consulte recompiler.log.", file=sys.stderr)
             print(f"Relatório: {args.destino / 'recompile.json'}")
         elif args.command == "native-diagnostic":
             result = build_native_diagnostic(args.destino, args.ps2_bin, args.tool_cache)

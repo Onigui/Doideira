@@ -2,6 +2,7 @@
 __pycache__/
 *.py[cod]
 /saida/
+/jogos/
 *.iso
 *.chd
 *.elf

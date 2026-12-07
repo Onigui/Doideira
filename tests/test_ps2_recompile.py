@@ -54,7 +54,10 @@ class RecompileTests(unittest.TestCase):
             output.mkdir()
             (output / "register_functions.cpp").write_text("// registration\n", encoding="utf-8")
             (output / "ps2_recompiled_functions.h").write_text("// declarations\n", encoding="utf-8")
-            log.write_text("[info] ghidra-map - Loaded 1 functions from Ghidra map\n", encoding="utf-8")
+            log.write_text(
+                "Warnings: 3, errors: 2\n[info] ghidra-map - Loaded 1 functions from Ghidra map\n",
+                encoding="utf-8",
+            )
 
     def test_records_stable_hashes_and_copies_function_map(self):
         map_path = self.root / "mapa do usuário.csv"
@@ -65,6 +68,7 @@ class RecompileTests(unittest.TestCase):
         self.assertEqual(report, repeated)
         self.assertEqual(report["tools"]["revision"], REVISION)
         self.assertEqual(report["boot_sha256"], self.manifest["boot"]["sha256"])
+        self.assertEqual(report["translator_diagnostics"], {"warnings": 3, "errors": 2})
         self.assertEqual((self.destination / "functions.csv").read_bytes(), map_path.read_bytes())
         configuration = tomllib.loads((self.destination / "recomp.toml").read_text("utf-8"))
         self.assertEqual(configuration["general"]["ghidra_output"], "functions.csv")

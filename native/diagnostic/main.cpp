@@ -88,9 +88,10 @@ void printAlu(PS2Runtime& runtime)
 int main(int argc, char** argv)
 {
     const bool aluMode = argc == 6 && std::string_view(argv[2]) == "--alu";
+    const bool loadOnly = argc == 3 && std::string_view(argv[2]) == "--load-only";
     if (argc != 3 && !aluMode)
     {
-        std::cerr << "Uso: doideira-diagnostic.exe boot.elf LIMITE ou boot.elf --alu OPERANDO OPERANDO DESTINO\n";
+        std::cerr << "Uso: doideira-diagnostic.exe boot.elf LIMITE, --load-only ou --alu A B DESTINO\n";
         return 2;
     }
     std::array<Quad, 3> input;
@@ -106,7 +107,7 @@ int main(int argc, char** argv)
             }
         }
     }
-    else
+    else if (!loadOnly)
     {
         const std::string_view limitArgument = argv[2];
         const auto end = limitArgument.data() + limitArgument.size();
@@ -124,6 +125,11 @@ int main(int argc, char** argv)
     {
         std::cerr << "Não foi possível inicializar o diagnóstico de PS2.\n";
         return 1;
+    }
+    if (loadOnly)
+    {
+        std::cout << "\nDOIDEIRA_ELF_LOADED entry=0x" << std::hex << runtime->cpu().pc << '\n';
+        return 0;
     }
 
     auto* cpu = &runtime->cpu();
