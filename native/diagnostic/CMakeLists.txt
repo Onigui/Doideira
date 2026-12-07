@@ -23,6 +23,7 @@ set(PS2X_ENABLE_DEBUG_UI OFF CACHE BOOL "" FORCE)
 set(PS2X_ENABLE_AGRESSIVE_LOGS OFF CACHE BOOL "" FORCE)
 
 include(FetchContent)
+find_package(Git REQUIRED)
 FetchContent_Declare(raylib
     GIT_REPOSITORY https://github.com/raysan5/raylib.git
     GIT_TAG 5.5
@@ -33,6 +34,7 @@ FetchContent_Declare(ps2recomp
     GIT_TAG "${PS2RECOMP_REVISION}"
     PATCH_COMMAND "${CMAKE_COMMAND}" -DSOURCE_DIR=<SOURCE_DIR> -P "${CMAKE_CURRENT_SOURCE_DIR}/allow-overlay-reservations.cmake"
     COMMAND "${CMAKE_COMMAND}" -DSOURCE_DIR=<SOURCE_DIR> -P "${CMAKE_CURRENT_SOURCE_DIR}/expose-dispatch-result.cmake"
+    COMMAND "${CMAKE_COMMAND}" "-DGIT_EXECUTABLE=${GIT_EXECUTABLE}" -DSOURCE_DIR=<SOURCE_DIR> -P "${CMAKE_CURRENT_SOURCE_DIR}/apply-iop-rpc-bind.cmake"
 )
 FetchContent_MakeAvailable(ps2recomp)
 
@@ -43,6 +45,7 @@ if(DOIDEIRA_BUILD_BOOT)
     set(runner doideira-boot)
     add_executable(${runner} boot.cpp ${guest_sources})
     target_compile_options(${runner} PRIVATE -msse4.1)
+    target_link_options(${runner} PRIVATE "LINKER:--stack,67108864")
     set_target_properties(${runner} PROPERTIES UNITY_BUILD ON UNITY_BUILD_BATCH_SIZE 128)
     set_source_files_properties("${guest_directory}/register_functions.cpp" PROPERTIES SKIP_UNITY_BUILD_INCLUSION ON)
 else()

@@ -159,6 +159,11 @@ def build_native_diagnostic(destination: Path, ps2_bin: Path, cache: Path) -> di
     verify_x64(binary)
     cases = verify_execution(binary, destination / "native-run.log")
     verify_overlay_reservations(binary, destination / "native-loader.log")
+    rpc_log = destination / "native-rpc.log"
+    with rpc_log.open("wb") as output:
+        rpc_binding = execute_diagnostic(binary, ["--rpc-bind"], output)
+    if rpc_binding.returncode or b"DOIDEIRA_RPC_BIND_PASSED" not in rpc_binding.stdout.splitlines():
+        raise RecompileError(f"O teste do registro RPC do EE falhou. Consulte {rpc_log}.")
     result = {
         "machine": "windows-x64",
         "executable": "native/doideira-diagnostic.exe",
@@ -167,6 +172,7 @@ def build_native_diagnostic(destination: Path, ps2_bin: Path, cache: Path) -> di
         "ps2recomp_revision": REVISION,
         "cases": cases,
         "loader_overlay_reservation_test": "passed",
+        "iop_ee_rpc_binding_test": "passed",
     }
     (destination / "native-diagnostic.json").write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     return result

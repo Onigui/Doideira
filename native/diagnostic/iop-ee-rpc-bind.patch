@@ -1,0 +1,242 @@
+diff --git a/ps2xIOP/include/ps2x/iop/iop_host.h b/ps2xIOP/include/ps2x/iop/iop_host.h
+index da2bcbf..f55b7e7 100644
+--- a/ps2xIOP/include/ps2x/iop/iop_host.h
++++ b/ps2xIOP/include/ps2x/iop/iop_host.h
+@@ -53,6 +53,13 @@ namespace ps2x::iop
+         std::array<uint32_t, 5> arguments{};
+     };
+
++    struct EeRpcBinding
++    {
++        uint32_t server = 0;
++        uint32_t buffer = 0;
++        uint32_t callbackBuffer = 0;
++    };
++
+     class IopHost
+     {
+     public:
+@@ -137,6 +144,12 @@ namespace ps2x::iop
+             return false;
+         }
+
++        virtual EeRpcBinding findEeRpcServer(uint32_t sid) const
++        {
++            (void)sid;
++            return {};
++        }
++
+         virtual void log(LogLevel level, std::string_view message) = 0;
+     };
+ }
+diff --git a/ps2xIOP/src/emulator/services/iop_rpc.cpp b/ps2xIOP/src/emulator/services/iop_rpc.cpp
+index a95a463..73b9d19 100644
+--- a/ps2xIOP/src/emulator/services/iop_rpc.cpp
++++ b/ps2xIOP/src/emulator/services/iop_rpc.cpp
+@@ -148,10 +148,28 @@ namespace ps2x::iop::detail
+         case 10:
+         case 11:
+         case 14: // InitRpc
+-        case 15:
+-        case 16:
+             setV0(0);
+             return true;
++        case 15: // sceSifBindRpc, completed immediately by the host bridge
++        {
++            const uint32_t client = cpu.gpr[4];
++            if (!client || (client & 3u) || !m_memory.ownsRamRange(client, 0x28u))
++            {
++                setV0(static_cast<uint32_t>(-1));
++                return true;
++            }
++
++            const auto binding = m_host.findEeRpcServer(cpu.gpr[5]);
++            m_memory.write32(client + 0x14u, binding.buffer);
++            m_memory.write32(client + 0x18u, binding.callbackBuffer);
++            m_memory.write32(client + 0x24u, binding.server);
++            m_memory.write32(client, 0u); // No packet remains in flight.
++            setV0(0);
++            return true;
++        }
++        case 16: // sceSifCallRpc (IOP -> EE calls are not implemented by this bridge)
++            setV0(static_cast<uint32_t>(-1));
++            return true;
+         case 12: // sceSifSendCmd
+         case 13: // isceSifSendCmd
+         {
+diff --git a/ps2xRuntime/src/lib/Kernel/Syscalls/Helpers/State.h b/ps2xRuntime/src/lib/Kernel/Syscalls/Helpers/State.h
+index d6b7549..31e0ca9 100644
+--- a/ps2xRuntime/src/lib/Kernel/Syscalls/Helpers/State.h
++++ b/ps2xRuntime/src/lib/Kernel/Syscalls/Helpers/State.h
+@@ -157,6 +157,8 @@ struct RpcServerState
+ {
+     uint32_t sid = 0;
+     uint32_t sd_ptr = 0; // PS2 address
++    uint32_t eeQueue = 0;
++    bool eeRegistered = false;
+ };
+
+ struct RpcClientState
+diff --git a/ps2xRuntime/src/lib/Kernel/Syscalls/RPC.cpp b/ps2xRuntime/src/lib/Kernel/Syscalls/RPC.cpp
+index 07fcd29..91c3aa1 100644
+--- a/ps2xRuntime/src/lib/Kernel/Syscalls/RPC.cpp
++++ b/ps2xRuntime/src/lib/Kernel/Syscalls/RPC.cpp
+@@ -702,6 +702,29 @@ namespace ps2_syscalls
+         finishCall(nullptr, *ctx);
+     }
+
++    ps2x::iop::EeRpcBinding findEeRpcServer(const uint8_t *rdram, uint32_t sid)
++    {
++        if (!rdram)
++            return {};
++
++        std::lock_guard<std::mutex> lock(g_rpc_mutex);
++        const auto found = g_rpc_servers.find(sid);
++        if (found == g_rpc_servers.end() || !found->second.eeRegistered)
++            return {};
++
++        const uint32_t address = found->second.sd_ptr;
++        uint32_t offset = 0;
++        bool scratch = false;
++        if (!address || !ps2ResolveGuestPointer(address, offset, scratch) || scratch ||
++            offset > PS2_RAM_SIZE - sizeof(t_SifRpcServerData))
++            return {};
++        t_SifRpcServerData server{};
++        std::memcpy(&server, rdram + offset, sizeof(server));
++        if (static_cast<uint32_t>(server.sid) != sid)
++            return {};
++        return {address, server.buf, server.cbuf};
++    }
++
+     void SifRegisterRpc(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
+     {
+         uint32_t sdPtr = getRegU32(ctx, 4);
+@@ -785,7 +808,7 @@ namespace ps2_syscalls
+                 }
+             }
+
+-            g_rpc_servers[sid] = {sid, sdPtr};
++            g_rpc_servers[sid] = {sid, sdPtr, qd, true};
+             for (auto &entry : g_rpc_clients)
+             {
+                 if (entry.second.sid == sid)
+@@ -891,10 +914,20 @@ namespace ps2_syscalls
+             return;
+         }
+
++        const auto forgetQueueBindings = [qdPtr]
++        {
++            for (auto &[sid, server] : g_rpc_servers)
++            {
++                if (server.eeQueue == qdPtr)
++                    server.eeRegistered = false;
++            }
++        };
++
+         if (g_rpc_active_queue == qdPtr)
+         {
+             t_SifRpcDataQueue *qd = reinterpret_cast<t_SifRpcDataQueue *>(getMemPtr(rdram, qdPtr));
+             g_rpc_active_queue = qd ? qd->next : 0;
++            forgetQueueBindings();
+             setReturnU32(ctx, qdPtr);
+             return;
+         }
+@@ -909,6 +942,7 @@ namespace ps2_syscalls
+             {
+                 t_SifRpcDataQueue *rem = reinterpret_cast<t_SifRpcDataQueue *>(getMemPtr(rdram, qdPtr));
+                 cur->next = rem ? rem->next : 0;
++                forgetQueueBindings();
+                 setReturnU32(ctx, qdPtr);
+                 return;
+             }
+@@ -931,13 +965,23 @@ namespace ps2_syscalls
+         }
+
+         std::lock_guard<std::mutex> lock(g_rpc_mutex);
++        const auto forgetServer = [sdPtr, qdPtr](uint32_t sid)
++        {
++            const auto found = g_rpc_servers.find(sid);
++            if (found != g_rpc_servers.end() && found->second.eeRegistered &&
++                found->second.sd_ptr == sdPtr && found->second.eeQueue == qdPtr)
++                found->second.eeRegistered = false;
++        };
+
+         if (qd->link == sdPtr)
+         {
+             t_SifRpcServerData *sd = reinterpret_cast<t_SifRpcServerData *>(getMemPtr(rdram, sdPtr));
+             qd->link = sd ? sd->link : 0;
+             if (sd)
++            {
+                 sd->link = 0;
++                forgetServer(static_cast<uint32_t>(sd->sid));
++            }
+             setReturnU32(ctx, sdPtr);
+             return;
+         }
+@@ -953,7 +997,10 @@ namespace ps2_syscalls
+                 t_SifRpcServerData *sd = reinterpret_cast<t_SifRpcServerData *>(getMemPtr(rdram, sdPtr));
+                 cur->link = sd ? sd->link : 0;
+                 if (sd)
++                {
+                     sd->link = 0;
++                    forgetServer(static_cast<uint32_t>(sd->sid));
++                }
+                 setReturnU32(ctx, sdPtr);
+                 return;
+             }
+diff --git a/ps2xRuntime/src/lib/Kernel/Syscalls/RPC.h b/ps2xRuntime/src/lib/Kernel/Syscalls/RPC.h
+index 5e9a446..61a83e7 100644
+--- a/ps2xRuntime/src/lib/Kernel/Syscalls/RPC.h
++++ b/ps2xRuntime/src/lib/Kernel/Syscalls/RPC.h
+@@ -1,6 +1,7 @@
+ #pragma once
+
+ #include "ps2_syscalls.h"
++#include "ps2x/iop/iop_host.h"
+
+ namespace ps2_syscalls
+ {
+@@ -9,6 +10,7 @@ namespace ps2_syscalls
+     void SifInitRpc(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime);
+     void SifBindRpc(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime);
+     void SifCallRpc(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime);
++    ps2x::iop::EeRpcBinding findEeRpcServer(const uint8_t *rdram, uint32_t sid);
+     void SifRegisterRpc(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime);
+     void SifCheckStatRpc(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime);
+     void SifSetRpcQueue(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime);
+diff --git a/ps2xRuntime/src/lib/ps2_iop_host.cpp b/ps2xRuntime/src/lib/ps2_iop_host.cpp
+index 113b1b2..81ba193 100644
+--- a/ps2xRuntime/src/lib/ps2_iop_host.cpp
++++ b/ps2xRuntime/src/lib/ps2_iop_host.cpp
+@@ -6,6 +6,7 @@
+ #include "runtime/ps2_memory.h"
+ #include "Kernel/Stubs/MemoryCard.h"
+ #include "Kernel/Syscalls/Common.h"
++#include "Kernel/Syscalls/RPC.h"
+
+ #include <algorithm>
+ #include <cstring>
+@@ -508,6 +509,11 @@ bool PS2IopHostAdapter::invokeGuestFunction(uint64_t callToken,
+     return false;
+ }
+
++ps2x::iop::EeRpcBinding PS2IopHostAdapter::findEeRpcServer(uint32_t sid) const
++{
++    return ps2_syscalls::findEeRpcServer(m_runtime.memory().getRDRAM(), sid);
++}
++
+ bool PS2IopHostAdapter::sendSifCommand(uint32_t commandId,
+                                        const void *packet,
+                                        size_t packetSize)
+diff --git a/ps2xRuntime/src/lib/ps2_iop_host.h b/ps2xRuntime/src/lib/ps2_iop_host.h
+index ebe81e7..e5f3a80 100644
+--- a/ps2xRuntime/src/lib/ps2_iop_host.h
++++ b/ps2xRuntime/src/lib/ps2_iop_host.h
+@@ -86,6 +86,7 @@ public:
+                              uint32_t *resultAddress) override;
+     bool sendSifCommand(uint32_t commandId, const void *packet, size_t packetSize) override;
+
++    ps2x::iop::EeRpcBinding findEeRpcServer(uint32_t sid) const override;
+     void log(ps2x::iop::LogLevel level, std::string_view message) override;
+
+ private:
